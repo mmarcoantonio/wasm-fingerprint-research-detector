@@ -1,0 +1,10 @@
+__pycache__/
+.venv
+stateful.db
+.cache/
+services-relay.json
+
+src/data/*.txt
+csv/
+runs/
+help/

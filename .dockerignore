@@ -1,0 +1,9 @@
+.git
+.venv
+__pycache__
+*.pyc
+.cache
+csv
+runs
+stateful.db
+src/data/top-1m-tranco.txt
