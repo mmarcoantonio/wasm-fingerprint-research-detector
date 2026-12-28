@@ -1,0 +1,52 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>WebAssembly probe smoke test</title>
+<pre id="result">waiting</pre>
+<script>
+  globalThis.__wasmProbePayloads = [];
+  globalThis.fetch = (_url, options) => {
+    const body = options && options.body ? JSON.parse(options.body) : null;
+    if (body && body.event_type) globalThis.__wasmProbePayloads.push(body);
+    return Promise.resolve({ ok: true });
+  };
+</script>
+<script src="../src/fingerprint_probe.js"></script>
+<script>
+  // Módulo dinâmico que exporta add(i32, i32). Ele deve ser inventariado e
+  // executado, mas sua presença isolada não representa fingerprinting.
+  const bytes = new Uint8Array([
+    0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00,
+    0x01, 0x07, 0x01, 0x60, 0x02, 0x7f, 0x7f, 0x01, 0x7f,
+    0x03, 0x02, 0x01, 0x00,
+    0x07, 0x07, 0x01, 0x03, 0x61, 0x64, 0x64, 0x00, 0x00,
+    0x0a, 0x09, 0x01, 0x07, 0x00, 0x20, 0x00, 0x20, 0x01, 0x6a, 0x0b,
+  ]);
+  WebAssembly.instantiate(bytes).then(({ instance }) => {
+    if (instance.exports.add(2, 3) !== 5) throw new Error("módulo Wasm inválido");
+    for (let index = 0; index < 120; index += 1) performance.now();
+  });
+  const constructedModule = new WebAssembly.Module(bytes);
+  const constructedInstance = new WebAssembly.Instance(constructedModule);
+  if (constructedInstance.exports.add(4, 5) !== 9) throw new Error("construtores Wasm inválidos");
+  WebAssembly.compile(bytes);
+  WebAssembly.instantiateStreaming(Promise.resolve(new Response(bytes, {
+    headers: { "Content-Type": "application/wasm" },
+  })));
+  // Segundo módulo: Wasm chama um import JS que acessa uma API sensível. Isso
+  // valida a atribuição causal Wasm -> import JS -> API do navegador.
+  const importBytes = new Uint8Array([
+    0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00,
+    0x01, 0x04, 0x01, 0x60, 0x00, 0x00,
+    0x02, 0x0f, 0x01, 0x03, 0x65, 0x6e, 0x76,
+    0x07, 0x63, 0x6f, 0x6c, 0x6c, 0x65, 0x63, 0x74, 0x00, 0x00,
+    0x03, 0x02, 0x01, 0x00,
+    0x07, 0x07, 0x01, 0x03, 0x72, 0x75, 0x6e, 0x00, 0x01,
+    0x0a, 0x06, 0x01, 0x04, 0x00, 0x10, 0x00, 0x0b,
+  ]);
+  WebAssembly.instantiate(importBytes, {
+    env: { collect() { void navigator.userAgent; } },
+  }).then(({ instance }) => instance.exports.run());
+  setTimeout(() => {
+    document.getElementById("result").textContent = JSON.stringify(globalThis.__wasmProbePayloads);
+  }, 1800);
+</script>

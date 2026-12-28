@@ -1,0 +1,86 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Fingerprint probe smoke test</title>
+<pre id="result">waiting</pre>
+<script>
+  globalThis.__probePayloads = [];
+  globalThis.fetch = (_url, options) => {
+    const body = options && options.body ? JSON.parse(options.body) : null;
+    if (body && body.api) globalThis.__probePayloads.push(body);
+    return Promise.resolve({ ok: true });
+  };
+</script>
+<script src="../src/fingerprint_probe.js"></script>
+<script>
+  function ignoreErrors(callback) {
+    try { return callback(); } catch (_) { return undefined; }
+  }
+
+  const canvas = document.createElement("canvas");
+  const context2d = ignoreErrors(() => canvas.getContext("2d"));
+  if (context2d) {
+    context2d.font = "16px sans-serif";
+    context2d.fillText("probe", 2, 20);
+    for (let index = 0; index < 10; index += 1) context2d.measureText(`probe-${index}`);
+    canvas.toDataURL();
+  }
+
+  const measured = document.createElement("span");
+  measured.textContent = "probe";
+  document.body.appendChild(measured);
+  for (let index = 0; index < 6; index += 1) {
+    ignoreErrors(() => document.fonts.check(`${12 + index}px sans-serif`));
+    measured.getBoundingClientRect();
+  }
+
+  ignoreErrors(() => {
+    const glCanvas = document.createElement("canvas");
+    const gl = glCanvas.getContext("webgl");
+    gl.getSupportedExtensions();
+    gl.getParameter(gl.VENDOR);
+    gl.getParameter(gl.RENDERER);
+    gl.getParameter(gl.MAX_TEXTURE_SIZE);
+    gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+  });
+
+  ignoreErrors(() => {
+    const offline = new OfflineAudioContext(1, 128, 44100);
+    const oscillator = offline.createOscillator();
+    const compressor = offline.createDynamicsCompressor();
+    oscillator.connect(compressor);
+    compressor.connect(offline.destination);
+    oscillator.start();
+    offline.startRendering().then((buffer) => buffer.getChannelData(0));
+  });
+
+  ignoreErrors(() => navigator.userAgent);
+  ignoreErrors(() => navigator.platform);
+  ignoreErrors(() => navigator.language);
+  ignoreErrors(() => navigator.languages);
+  ignoreErrors(() => navigator.hardwareConcurrency);
+  ignoreErrors(() => navigator.maxTouchPoints);
+  ignoreErrors(() => new Intl.DateTimeFormat().resolvedOptions());
+
+  ignoreErrors(() => screen.width);
+  ignoreErrors(() => screen.height);
+  ignoreErrors(() => screen.colorDepth);
+  ignoreErrors(() => devicePixelRatio);
+  ignoreErrors(() => screen.orientation.type);
+
+  ignoreErrors(() => localStorage.setItem("__probe_smoke", "1"));
+  ignoreErrors(() => localStorage.getItem("__probe_smoke"));
+  ignoreErrors(() => indexedDB.cmp(1, 1));
+
+  ignoreErrors(() => {
+    const peer = new RTCPeerConnection();
+    peer.createDataChannel("probe");
+    peer.createOffer().then((offer) => peer.setLocalDescription(offer));
+  });
+
+  // Não é taint tracking: valida apenas a proximidade temporal com um sink.
+  fetch("https://collector.invalid/event", { method: "POST", body: "{}" });
+
+  setTimeout(() => {
+    document.getElementById("result").textContent = JSON.stringify(globalThis.__probePayloads);
+  }, 1500);
+</script>

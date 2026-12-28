@@ -1,0 +1,44 @@
+services:
+  worker:
+    build:
+      context: .
+    # Perfil padrão para o servidor dual Xeon E5649 (12 núcleos/24 threads).
+    # WORKER_COUNT pode ser reduzido sem editar o arquivo durante diagnósticos.
+    scale: ${WORKER_COUNT:-4}
+    init: false
+    shm_size: 1gb
+    # 3g levou a OOM e 512 processos/threads esgotava com Chrome travado
+    # (ver problema-identificado.md). 6 workers × 4g cabem no servidor de 94 GB.
+    mem_limit: 4g
+    mem_reservation: 2g
+    cpus: 2.0
+    pids_limit: 4096
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      RUN_DIR: /work/runs/${RUN_ID:-default}
+      BROWSER: chrome
+      BROWSER_PATH: /usr/bin/chromium
+      LEVEL: ${LEVEL:-normal}
+      OBSERVATION_SECONDS: ${OBSERVATION_SECONDS:-5}
+      PAGE_LOAD_TIMEOUT: ${PAGE_LOAD_TIMEOUT:-60}
+      RESTART_EVERY: ${RESTART_EVERY:-50}
+      WHOIS_LOOKUP_BUDGET: ${WHOIS_LOOKUP_BUDGET:-20}
+      WHOIS_TIMEOUT_SECONDS: ${WHOIS_TIMEOUT_SECONDS:-2}
+      MAX_SHARD_ATTEMPTS: ${MAX_SHARD_ATTEMPTS:-2}
+      SHARD_LEASE_SECONDS: ${SHARD_LEASE_SECONDS:-180}
+      SHARD_HEARTBEAT_SECONDS: 30
+      MITM_VERBOSE: ${MITM_VERBOSE:-0}
+      TRACKING_ACCEPT_INSECURE_CERTS: "1"
+      TRACKING_CONTAINER: "1"
+    volumes:
+      - ${RUNS_DIR:-./runs}:/work/runs
+    logging:
+      driver: json-file
+      options:
+        max-size: "20m"
+        max-file: "3"
+    # O worker sai com código 75 após falhas rápidas seguidas; o reinício limpa
+    # processos presos e o /dev/shm. Fila vazia e parada administrativa saem com 0.
+    restart: on-failure
+    stop_grace_period: 30s

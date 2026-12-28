@@ -1,0 +1,21 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Fingerprint probe benign smoke test</title>
+<pre id="result">waiting</pre>
+<script>
+  globalThis.__probePayloads = [];
+  globalThis.fetch = (_url, options) => {
+    globalThis.__probePayloads.push(JSON.parse(options.body));
+    return Promise.resolve({ ok: true });
+  };
+</script>
+<script src="../src/fingerprint_probe.js"></script>
+<script>
+  document.body.getBoundingClientRect();
+  void screen.width;
+  void navigator.language;
+  localStorage.getItem("theme");
+  setTimeout(() => {
+    document.getElementById("result").textContent = JSON.stringify(globalThis.__probePayloads);
+  }, 1000);
+</script>

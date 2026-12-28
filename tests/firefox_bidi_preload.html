@@ -1,0 +1,46 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Firefox BiDi preload smoke test</title>
+<pre id="result">waiting</pre>
+<script>
+  const preloaded = globalThis.__statefulFingerprintProbeInstalled === true;
+  function descriptorOwner(object, name) {
+    let current = object;
+    while (current) {
+      if (Object.prototype.hasOwnProperty.call(current, name)) return current;
+      current = Object.getPrototypeOf(current);
+    }
+    return null;
+  }
+  function getterPatched(object, name) {
+    const owner = descriptorOwner(object, name);
+    const descriptor = owner && Object.getOwnPropertyDescriptor(owner, name);
+    return Boolean(descriptor && descriptor.get && descriptor.get.__statefulProbe);
+  }
+  const wrappers = {
+    navigatorUserAgent: getterPatched(navigator, "userAgent"),
+    screenWidth: getterPatched(screen, "width"),
+    devicePixelRatio: getterPatched(globalThis, "devicePixelRatio"),
+  };
+
+  void navigator.userAgent;
+  void navigator.platform;
+  void navigator.language;
+  void navigator.languages;
+  void navigator.hardwareConcurrency;
+  void navigator.maxTouchPoints;
+  new Intl.DateTimeFormat().resolvedOptions();
+
+  void screen.width;
+  void screen.height;
+  void screen.colorDepth;
+  void devicePixelRatio;
+  void screen.orientation.type;
+
+  setTimeout(() => {
+    document.getElementById("result").textContent = JSON.stringify({
+      preloaded,
+      wrappers,
+    });
+  }, 1500);
+</script>

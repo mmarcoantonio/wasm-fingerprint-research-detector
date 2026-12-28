@@ -1,0 +1,15 @@
+# Imagem da retomada da campanha tranco1m-chrome-normal-60s-w8-20260901.
+#
+# Parte da imagem original da campanha (marcada como base-20260901) e substitui
+# somente o código. Assim Chromium (151.0.7922.173), mitmproxy, Python e as
+# listas EasyPrivacy/Disconnect em /app/.cache permanecem idênticos aos dos
+# shards já coletados. Não use `docker compose build` durante a campanha: ele
+# reconstruiria a partir do Dockerfile e instalaria versões novas.
+#
+#   docker tag tracking-fingerprint-worker:latest tracking-fingerprint-worker:base-20260901
+#   docker build -f Dockerfile.resume -t tracking-fingerprint-worker:latest .
+FROM tracking-fingerprint-worker:base-20260901
+
+COPY src/ /app/src/
+COPY scripts/ /app/scripts/
+COPY tests/ /app/tests/
